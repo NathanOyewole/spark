@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `spark ports --watch [--interval]` — live-refreshing port table in
+  the alternate screen: new listeners marked `+`, just-closed listed
+  for a frame, `q`/Ctrl-C quits (raw-mode terminal input)
 - `spark doctor` extras: version-pin drift checks (`.tool-versions`,
   `mise.toml`, `.nvmrc` vs installed tools), local certificate expiry
   scan (x509; expired = fail, ≤30 days = warn, key PEMs skipped), and

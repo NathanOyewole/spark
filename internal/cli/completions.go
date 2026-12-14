@@ -58,7 +58,7 @@ _spark() {
     local flags=""
     case "$cmd" in
         doctor) flags="-dir --dir -json --json -strict --strict -deep --deep" ;;
-        ports) flags="-kill --kill -y" ;;
+        ports) flags="-kill --kill -y -watch --watch -interval --interval" ;;
         ps) flags="-limit --limit -sort --sort" ;;
         env) flags="-dir --dir -force --force" ;;
         run) flags="-config --config -no-failfast --no-failfast -watch --watch -dir --dir -interval --interval -debounce --debounce -ignore --ignore" ;;
@@ -91,7 +91,7 @@ _spark() {
             _arguments '--dir=[project directory]:dir:_files' '--json[machine-readable output]' '--strict[warnings also fail the check]' '--deep[also check outdated dependencies]' ;;
         ports)
             words[2]=(); ((CURRENT--))
-            _arguments '--kill=[kill the process listening on this port]:port:' '-y[do not ask for confirmation]' ;;
+            _arguments '--kill=[kill the process listening on this port]:port:' '-y[do not ask for confirmation]' '--watch[live-refreshing table]' '--interval=[refresh interval for --watch]:duration:' ;;
         ps)
             words[2]=(); ((CURRENT--))
             _arguments '--limit=[rows to show]:n:' '--sort=[sort by]:sort:(mem pid)' ;;
@@ -134,6 +134,8 @@ complete -c spark -n "__fish_seen_subcommand_from doctor" -o strict -d "warnings
 
 complete -c spark -n "__fish_seen_subcommand_from ports" -o kill -r -d "kill the process listening on this port"
 complete -c spark -n "__fish_seen_subcommand_from ports" -s y -d "do not ask for confirmation"
+complete -c spark -n "__fish_seen_subcommand_from ports" -o watch -d "live-refreshing table"
+complete -c spark -n "__fish_seen_subcommand_from ports" -o interval -r -d "refresh interval for --watch"
 
 complete -c spark -n "__fish_seen_subcommand_from ps" -o limit -r -d "rows to show"
 complete -c spark -n "__fish_seen_subcommand_from ps" -o sort -r -d "sort by (mem|pid)"

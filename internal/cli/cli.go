@@ -72,10 +72,11 @@ Usage:
       (.tool-versions/mise.toml/.nvmrc) and local certificate expiry.
       Exit 1 if any check fails (--strict: warnings also fail).
       --deep also reports outdated dependencies (slower/network).
-  spark ports [--kill PORT|-y] [FILTER]
+  spark ports [--kill PORT|-y] [--watch [--interval 1s]] [FILTER]
       List listening ports + owning processes (via spark-core).
       FILTER matches port or process name. --kill PORT terminates the
-      owner of PORT (asks first unless -y).
+      owner of PORT (asks first unless -y). --watch redraws live:
+      new listeners marked +, just-closed listed, q/Ctrl-C quits.
   spark ps [--limit N] [--sort mem|pid]
       Top processes by memory (default limit 15).
   spark env check [--dir DIR]
@@ -162,8 +163,18 @@ func cmdPorts(args []string) int {
 	fs := flag.NewFlagSet("ports", flag.ContinueOnError)
 	killPort := fs.Int("kill", 0, "kill the process listening on this port")
 	yes := fs.Bool("y", false, "do not ask for confirmation")
+	watch := fs.Bool("watch", false, "live-refreshing table (new listeners marked +, q/Ctrl-C quits)")
+	interval := fs.Duration("interval", time.Second, "refresh interval for --watch (e.g. 500ms)")
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	filter := strings.Join(fs.Args(), " ")
+	if *watch && *killPort != 0 {
+		fmt.Fprintln(os.Stderr, "spark ports: --watch and --kill cannot be combined")
+		return 2
+	}
+	if *watch {
+		return cmdPortsWatch(filter, *interval)
 	}
 	ports, err := helper.Ports()
 	if err != nil {
@@ -173,7 +184,6 @@ func cmdPorts(args []string) int {
 	if *killPort != 0 {
 		return killByPort(ports, *killPort, *yes)
 	}
-	filter := strings.Join(fs.Args(), " ")
 	var rows [][]string
 	rows = append(rows, []string{ui.Bold("PORT"), ui.Bold("PROTO"), ui.Bold("PID"), ui.Bold("PROCESS"), ui.Bold("ADDRESS")})
 	shown := 0

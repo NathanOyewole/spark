@@ -57,7 +57,7 @@ Health-checks the project in `--dir` (default `.`):
 Exit code is `1` if any check **fails**; `--strict` makes warnings fail too.
 `--json` emits the same checks for scripts/CI.
 
-### `spark ports [FILTER] [--kill PORT] [-y]`
+### `spark ports [FILTER] [--kill PORT] [-y] [--watch [--interval 1s]]`
 
 Lists listening TCP/UDP sockets with owning pid + process (from
 `spark-core`). `FILTER` matches the port or process name.
@@ -70,6 +70,11 @@ PORT  PROTO  PID   PROCESS  ADDRESS
 
 `spark ports --kill 5173` sends SIGTERM to the owner (asks first; `-y`
 skips). It refuses pid ≤ 1 and spark's own pid.
+
+`--watch` redraws the table live (alternate screen, `--interval`
+refresh rate): listeners that just appeared are marked `+` (green on a
+colour terminal) and just-closed ones are listed for a frame. Press
+`q` or Ctrl-C to quit. Needs a terminal; can't combine with `--kill`.
 
 ### `spark ps [--limit N] [--sort mem|pid]`
 
@@ -183,7 +188,7 @@ back-end is the natural next step.
 - [x] `spark doctor` extras: mise/asdf version-file mismatches, outdated
       deps for the detected stack (`--deep`), expired local certs
 - [x] shell completions (`spark completions bash|zsh|fish`)
-- [ ] `spark ports --watch` — live-refreshing port table
+- [x] `spark ports --watch` — live-refreshing port table
 - [ ] Windows/macOS `spark-core` back-ends (Win32 / `lsof`-style)
 
 ## Layout
