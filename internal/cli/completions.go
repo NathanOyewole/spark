@@ -1,0 +1,150 @@
+package cli
+
+import (
+	"fmt"
+	"os"
+)
+
+// cmdCompletions implements `spark completions <bash|zsh|fish>`.
+func cmdCompletions(args []string) int {
+	if len(args) != 1 {
+		fmt.Fprintln(os.Stderr, "usage: spark completions <bash|zsh|fish>")
+		return 2
+	}
+	script, ok := CompletionScript(args[0])
+	if !ok {
+		fmt.Fprintf(os.Stderr, "spark completions: unknown shell %q (want bash|zsh|fish)\n", args[0])
+		return 2
+	}
+	fmt.Print(script)
+	return 0
+}
+
+// CompletionScript returns the completion script for a shell.
+// Scripts are static templates kept in sync with the flag definitions
+// in cli.go — the test in completions_test.go guards command coverage.
+func CompletionScript(shell string) (string, bool) {
+	switch shell {
+	case "bash":
+		return bashCompletion, true
+	case "zsh":
+		return zshCompletion, true
+	case "fish":
+		return fishCompletion, true
+	default:
+		return "", false
+	}
+}
+
+const bashCompletion = `# bash completion for spark
+_spark() {
+    local cur prev
+    cur="${COMP_WORDS[COMP_CWORD]}"
+    prev="${COMP_WORDS[COMP_CWORD-1]}"
+    COMPREPLY=()
+    if [[ COMP_CWORD -eq 1 ]]; then
+        COMPREPLY=( $(compgen -W "doctor ports ps env run watch clean completions version help" -- "$cur") )
+        return 0
+    fi
+    local cmd="${COMP_WORDS[1]}"
+    if [[ "$cmd" == "env" && COMP_CWORD -eq 2 ]]; then
+        COMPREPLY=( $(compgen -W "check sync" -- "$cur") )
+        return 0
+    fi
+    if [[ "$cmd" == "completions" && COMP_CWORD -eq 2 ]]; then
+        COMPREPLY=( $(compgen -W "bash zsh fish" -- "$cur") )
+        return 0
+    fi
+    local flags=""
+    case "$cmd" in
+        doctor) flags="-dir -json -strict" ;;
+        ports) flags="-kill -y" ;;
+        ps) flags="-limit -sort" ;;
+        env) flags="-dir -force" ;;
+        run) flags="-config -no-failfast -watch -dir -interval -debounce -ignore" ;;
+        watch) flags="-config -no-failfast -dir -interval -debounce -ignore" ;;
+        clean) flags="-dir -delete -y -large -min -top -json" ;;
+    esac
+    COMPREPLY=( $(compgen -W "$flags" -- "$cur") )
+    return 0
+}
+complete -F _spark spark
+`
+
+const zshCompletion = `#compdef spark
+_spark() {
+    local -a commands
+    commands=(doctor ports ps env run watch clean completions version help)
+    if (( CURRENT == 2 )); then
+        _describe 'command' commands
+        return
+    fi
+    case "${words[2]}" in
+        doctor)
+            _arguments '-dir[project directory]:dir:_files -tails' '-json[machine-readable output]' '-strict[warnings also fail the check]' ;;
+        ports)
+            _arguments '-kill[kill the process listening on this port]:port:' '-y[do not ask for confirmation]' ;;
+        ps)
+            _arguments '-limit[rows to show]:n:' '-sort[sort by]:sort:(mem pid)' ;;
+        env)
+            if (( CURRENT == 3 )); then
+                _values 'subcommand' check sync
+            else
+                _arguments '-dir[project directory]:dir:_files -tails' '-force[overwrite existing .env]' 
+            fi ;;
+        run)
+            _arguments '-config[path to spark.json]:file:_files' '-no-failfast[keep other services running when one exits]' '-watch[restart services on file changes]' '-dir[directory]:dir:_files -tails' '-interval[poll interval]:duration:' '-debounce[quiet period]:duration:' '-ignore[directory name to skip]:name:' ;;
+        watch)
+            _arguments '-config[path to spark.json]:file:_files' '-no-failfast[keep other services running when one exits]' '-dir[directory to watch]:dir:_files -tails' '-interval[poll interval]:duration:' '-debounce[quiet period]:duration:' '-ignore[directory name to skip]:name:' ;;
+        clean)
+            _arguments '-dir[directory to scan]:dir:_files -tails' '-delete[delete the listed candidates]' '-y[do not ask for confirmation]' '-large[list largest files instead]' '-min[minimum size in MiB]:MiB:' '-top[rows to show]:n:' '-json[machine-readable output]' ;;
+        completions)
+            if (( CURRENT == 3 )); then
+                _values 'shell' bash zsh fish
+            fi ;;
+    esac
+}
+_spark "$@"
+`
+
+const fishCompletion = `# fish completion for spark
+complete -c spark -n "__fish_use_subcommand" -a "doctor ports ps env run watch clean completions version help"
+complete -c spark -n "__fish_seen_subcommand_from env; and __fish_missing_subcommand env" -a "check sync"
+complete -c spark -n "__fish_seen_subcommand_from completions; and __fish_missing_subcommand completions" -a "bash zsh fish"
+
+complete -c spark -n "__fish_seen_subcommand_from doctor" -o dir -r -d "project directory"
+complete -c spark -n "__fish_seen_subcommand_from doctor" -o json -d "machine-readable output"
+complete -c spark -n "__fish_seen_subcommand_from doctor" -o strict -d "warnings also fail the check"
+
+complete -c spark -n "__fish_seen_subcommand_from ports" -o kill -r -d "kill the process listening on this port"
+complete -c spark -n "__fish_seen_subcommand_from ports" -s y -d "do not ask for confirmation"
+
+complete -c spark -n "__fish_seen_subcommand_from ps" -o limit -r -d "rows to show"
+complete -c spark -n "__fish_seen_subcommand_from ps" -o sort -r -d "sort by (mem|pid)"
+
+complete -c spark -n "__fish_seen_subcommand_from env" -o dir -r -d "project directory"
+complete -c spark -n "__fish_seen_subcommand_from env" -o force -d "overwrite existing .env"
+
+complete -c spark -n "__fish_seen_subcommand_from run" -o config -r -d "path to spark.json"
+complete -c spark -n "__fish_seen_subcommand_from run" -o no-failfast -d "keep other services running when one exits"
+complete -c spark -n "__fish_seen_subcommand_from run" -o watch -d "restart services on file changes"
+complete -c spark -n "__fish_seen_subcommand_from run" -o dir -r -d "directory"
+complete -c spark -n "__fish_seen_subcommand_from run" -o interval -r -d "poll interval"
+complete -c spark -n "__fish_seen_subcommand_from run" -o debounce -r -d "quiet period before restarting"
+complete -c spark -n "__fish_seen_subcommand_from run" -o ignore -r -d "directory name to skip"
+
+complete -c spark -n "__fish_seen_subcommand_from watch" -o config -r -d "path to spark.json"
+complete -c spark -n "__fish_seen_subcommand_from watch" -o no-failfast -d "keep other services running when one exits"
+complete -c spark -n "__fish_seen_subcommand_from watch" -o dir -r -d "directory to watch"
+complete -c spark -n "__fish_seen_subcommand_from watch" -o interval -r -d "poll interval"
+complete -c spark -n "__fish_seen_subcommand_from watch" -o debounce -r -d "quiet period before restarting"
+complete -c spark -n "__fish_seen_subcommand_from watch" -o ignore -r -d "directory name to skip"
+
+complete -c spark -n "__fish_seen_subcommand_from clean" -o dir -r -d "directory to scan"
+complete -c spark -n "__fish_seen_subcommand_from clean" -o delete -d "delete the listed candidates"
+complete -c spark -n "__fish_seen_subcommand_from clean" -s y -d "do not ask for confirmation"
+complete -c spark -n "__fish_seen_subcommand_from clean" -o large -d "list largest files instead"
+complete -c spark -n "__fish_seen_subcommand_from clean" -o min -r -d "minimum size in MiB"
+complete -c spark -n "__fish_seen_subcommand_from clean" -o top -r -d "rows to show"
+complete -c spark -n "__fish_seen_subcommand_from clean" -o json -d "machine-readable output"
+`

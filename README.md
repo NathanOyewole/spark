@@ -1,0 +1,192 @@
+# spark ⚡
+
+A small dev CLI that answers three everyday questions fast:
+
+1. **“Is this project set up right?”** → `spark doctor`
+2. **“Why is port 5173 busy / who owns it?”** → `spark ports`
+3. **“Run my stack and show me all the logs”** → `spark run`
+
+Plus `spark ps` (top processes by memory) and `spark env` (`.env` diff/sync).
+
+## Architecture
+
+```
+spark (Go CLI, stdlib only)          spark-core (Rust, std only)
+─────────────────────────────        ────────────────────────────
+doctor / env / run / UX  ──TSV──▶    /proc/net/{tcp,udp}* parsing,
+helper discovery, exit codes         socket inode → pid/process mapping
+                                     /proc/*/status memory scan
+```
+
+- **Go** owns the interface: flag parsing, config (`spark.json`), process
+  supervision, `.env` diffing, git/toolchain checks, rendering.
+- **Rust** owns the hot system work: parsing `/proc/net/*` and mapping
+  socket inodes to owning processes via `/proc/<pid>/fd`, and scanning
+  `/proc/*/status` for memory usage.
+- The helper speaks a tiny tab-separated protocol; Go locates it via
+  `$SPARK_CORE`, next to the `spark` binary, on `PATH`, or in the cargo
+  `target/` dir. If it's missing, `doctor` falls back to dial-probing
+  common ports (owner unknown) and `ports`/`ps` say so.
+- **No third-party dependencies on either side** — `go build` and
+  `cargo build` work offline, and both binaries stay tiny.
+
+## Commands
+
+### `spark doctor [--dir DIR] [--json] [--strict]`
+
+Health-checks the project in `--dir` (default `.`):
+
+- toolchains: git, go, cargo, rustc, bun, node, python3, docker, make
+  (missing-but-required-by-detected-project-files is a **fail**)
+- project detection (Go/Rust/JS/Python) and lockfile presence
+- `.env` vs `.env.example`: missing/empty/duplicate keys (values never printed)
+- git: branch, uncommitted files, commits behind upstream
+- common dev ports (3000, 5173, 8000, 8080, 5432, 6379, 27017, 11434):
+  free, or busy with the owning pid/process
+
+Exit code is `1` if any check **fails**; `--strict` makes warnings fail too.
+`--json` emits the same checks for scripts/CI.
+
+### `spark ports [FILTER] [--kill PORT] [-y]`
+
+Lists listening TCP/UDP sockets with owning pid + process (from
+`spark-core`). `FILTER` matches the port or process name.
+
+```
+$ spark ports vite
+PORT  PROTO  PID   PROCESS  ADDRESS
+5173  tcp6   12345 bun      ::1
+```
+
+`spark ports --kill 5173` sends SIGTERM to the owner (asks first; `-y`
+skips). It refuses pid ≤ 1 and spark's own pid.
+
+### `spark ps [--limit N] [--sort mem|pid]`
+
+Top processes by RSS (default 15), from `/proc/*/status`.
+
+### `spark env check | sync [--dir DIR] [--force]`
+
+- `check` — diff `.env` against `.env.example` (also `.env.sample` /
+  `.env.template`): missing keys, empty values, duplicate keys, extra keys.
+  Only key names are ever printed, never secret values.
+- `sync` — create `.env` from the example file. Refuses to overwrite an
+  existing `.env` unless `--force`, and keeps a `.env.bak.spark` backup.
+
+### `spark run [--config FILE] [--no-failfast] [-- CMD...]`
+
+Runs several services with prefixed, colour-coded logs. Put a
+`spark.json` next to your services (see `spark.example.json`):
+
+```json
+{
+  "failFast": true,
+  "services": [
+    { "name": "api", "dir": ".", "cmd": ["go", "run", "."] },
+    { "name": "web", "dir": "frontend", "cmd": ["bun", "run", "dev"] }
+  ]
+}
+```
+
+- `dir` is relative to the config file; `env` is an optional map of extra
+  environment variables; `cmd` is an argv array (no shell).
+- With `failFast` (the default), the first service to exit stops the rest
+  (SIGTERM to each process group, SIGKILL after 5s), and spark exits with
+  that service's exit code. `--no-failfast` keeps the others running.
+- Ctrl-C / SIGTERM stops everything the same way.
+- One-off: `spark run -- go run .`
+
+### `spark watch [--config FILE] [--dir DIR] [--interval 600ms] [--debounce 300ms] [--ignore NAME]... [-- CMD...]`
+
+Everything `run` does, plus: when files change under a service's
+directory, **only that service restarts** (SIGTERM its process group,
+then start it again). `spark watch -- go run .` does the same for a
+single command in `--dir` (default `.`).
+
+- Polling is done by `spark-core snapshot` — a fast recursive walk
+  reporting `(relpath, mtime_ns, size)` per file, skipping `.git`,
+  `target`, `node_modules`, `.cache`, `__pycache__`, `.venv` (plus any
+  `--ignore` names) and never following symlinks. Go diffs consecutive
+  snapshots and debounces bursts (editors writing several files, or
+  temp-file-plus-rename saves) before restarting.
+- Why polling instead of inotify? No dependencies on either side,
+  identical behaviour on WSL/network mounts, and the walk is cheap.
+
+```
+$ spark watch -- go run .
+spark watch watching /home/you/api (services: go run .)
+[go run .] listening on :8080
+spark watch restarting go run .: main.go — 1 file(s) changed
+[go run .] listening on :8080
+```
+
+### `spark clean [--dir DIR] [--delete] [-y] [--json]`
+
+Finds regenerable directories — `target/`, `node_modules/`, `.venv`/`venv`,
+`__pycache__`, `.cache`, `dist`, `build`, `.next`, `.nuxt`, `coverage`,
+`.pytest_cache`, `.mypy_cache`, `.tox` — and reports each one's size and
+file count (measured by `spark-core du`, largest first, no double-counting
+of nested candidates).
+
+```
+$ spark clean
+spark clean  /home/you/project
+SIZE     FILES  DIR
+4.0 MiB  2      target
+2.0 MiB  2      node_modules
+
+  2 candidate(s), 6.5 MiB reclaimable
+```
+
+`--delete` removes them after a confirmation (`-y` skips it). Deletion is
+guarded: only allow-listed names, strictly inside `--dir`, real directories
+— symlinks are never followed or removed, and `--dir` itself is refused.
+
+`spark clean --large [--min MB] [--top N]` instead lists the largest
+individual files (default ≥ 50 MiB, top 20) — list-only, never deletes.
+
+## Build & install
+
+```
+make build      # ./spark + ./spark-core
+make install    # both → ~/.local/bin
+make test       # go vet/test + cargo test
+make dist       # release tarball + sha256 in ./dist (spark, spark-core, docs, install.sh)
+```
+
+Extracting a release tarball and running `./install.sh` does the same
+install. Shell completions: `spark completions bash >> ~/.bashrc`
+(or `zsh` / `fish` equivalents).
+
+Requires Go ≥ 1.23 and a Rust toolchain. Linux first (the helper reads
+`/proc`); the Go side is portable, and a Windows/macOS `spark-core`
+back-end is the natural next step.
+
+## Roadmap / ideas
+
+- [x] `spark watch` — restart a service when files change (Rust helper
+      snapshot polling, Go supervising, per-service restarts)
+- [ ] `spark new` — project scaffolding from templates
+- [x] `spark clean` — find disk hogs (`target/`, `node_modules/`, …) with sizes
+- [ ] `spark db check` — probe Postgres/Redis/Mongo ports and speak enough
+      protocol to report ready/not-accepting
+- [ ] `spark doctor` extras: mise/asdf version-file mismatches, outdated
+      deps for the detected stack, expired local certs
+- [x] shell completions (`spark completions bash|zsh|fish`)
+- [ ] `spark ports --watch` — live-refreshing port table
+- [ ] Windows/macOS `spark-core` back-ends (Win32 / `lsof`-style)
+
+## Layout
+
+```
+main.go                     entry point
+internal/cli/               subcommand dispatch & rendering
+internal/doctor/            health checks
+internal/envcheck/          .env parsing, diffing, sync
+internal/helper/            spark-core discovery + TSV protocol
+internal/runner/            spark.json multi-service runner + restarts
+internal/watcher/           snapshot diffing & debounced change batches
+internal/cleaner/           disk-hog candidates, sizes, guarded deletion
+internal/ui/                colour, tables, status marks
+crates/spark-core/          Rust scanner (ports, procs, snapshot)
+```

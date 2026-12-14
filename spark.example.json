@@ -1,0 +1,7 @@
+{
+  "failFast": true,
+  "services": [
+    { "name": "api", "dir": ".", "cmd": ["go", "run", "."] },
+    { "name": "web", "dir": "frontend", "cmd": ["bun", "run", "dev"] }
+  ]
+}

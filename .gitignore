@@ -1,0 +1,5 @@
+/spark
+/spark-core
+/crates/spark-core/target/
+/dist/
+.env.bak.spark
