@@ -57,6 +57,8 @@ func Run(args []string) int {
 		return cmdCompletions(args[1:])
 	case "db":
 		return cmdDB(args[1:])
+	case "new":
+		return cmdNew(args[1:])
 	default:
 		fmt.Fprintf(os.Stderr, "spark: unknown command %q\n\n", args[0])
 		printHelp()
@@ -105,6 +107,9 @@ Usage:
       Probe PostgreSQL/Redis/MongoDB readiness over the wire (not just
       open ports), from .env URLs plus well-known local ports.
       Exit 1 if any target is down.
+  spark new <name> --template go|rust|ts [--dir DIR] [--no-git]
+      Scaffold a new project (refuses non-empty targets), sync .env
+      from the template example, and git init + stage everything.
   spark completions <bash|zsh|fish>
       Print a shell completion script (e.g. >> ~/.bashrc).
   spark version

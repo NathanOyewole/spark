@@ -1,0 +1,5 @@
+{
+  "services": [
+    { "name": "app", "cmd": ["node", "src/index.ts"] }
+  ]
+}

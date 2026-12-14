@@ -6,7 +6,7 @@ import (
 )
 
 func TestCompletionScriptCoversCommands(t *testing.T) {
-	commands := []string{"doctor", "ports", "ps", "env", "run", "watch", "clean", "db", "completions"}
+	commands := []string{"doctor", "ports", "ps", "env", "run", "watch", "clean", "db", "new", "completions"}
 	for _, shell := range []string{"bash", "zsh", "fish"} {
 		script, ok := CompletionScript(shell)
 		if !ok {

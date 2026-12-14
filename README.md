@@ -181,6 +181,29 @@ well-known local ports (5432/6379/27017) not already covered.
 passwords are only used for the AUTH attempt). Connection refused /
 timeout / DNS failure = `fail` (exit 1); answered-but-not-ready = `warn`.
 
+### `spark new <name> --template go|rust|ts [--dir DIR] [--no-git]`
+
+Scaffolds a ready-to-run project from an embedded template: manifest +
+entry point, `.env.example` (synced to `.env`), `.gitignore`, and a
+`spark.json` so `spark run`/`spark watch` work immediately. Unless
+`--no-git`, it also runs `git init -b main` and stages everything
+(`.env` stays gitignored).
+
+```
+$ spark new demoapp --template go
+✓ created ./demoapp (go template, 6 files)
+✓ created ./demoapp/.env — fill in real values
+✓ git init (-b main) + staged all files — review, then commit
+```
+
+Generation **refuses to overwrite** a non-empty target directory.
+Names must start with a letter and contain only letters, digits, `-`,
+`_` (valid as a Go module, Cargo package, and directory name).
+Templates render via `__SPARK_NAME__`/`__SPARK_MODULE__` token
+replacement (files named `*.tmpl` lose the suffix — e.g. the Go
+template's `go.mod.tmpl`, which must not create a nested module that
+`//go:embed` would exclude).
+
 ## Build & install
 
 ```
@@ -202,7 +225,7 @@ back-end is the natural next step.
 
 - [x] `spark watch` — restart a service when files change (Rust helper
       snapshot polling, Go supervising, per-service restarts)
-- [ ] `spark new` — project scaffolding from templates
+- [x] `spark new` — project scaffolding from templates
 - [x] `spark clean` — find disk hogs (`target/`, `node_modules/`, …) with sizes
 - [x] `spark db check` — probe Postgres/Redis/Mongo ports and speak enough
       protocol to report ready/not-accepting
@@ -223,6 +246,8 @@ internal/helper/            spark-core discovery + TSV protocol
 internal/runner/            spark.json multi-service runner + restarts
 internal/watcher/           snapshot diffing & debounced change batches
 internal/cleaner/           disk-hog candidates, sizes, guarded deletion
+internal/dbprobe/           Postgres/Redis/Mongo wire-protocol probes
+internal/scaffold/          project templates (embedded) + generation
 internal/ui/                colour, tables, status marks
 crates/spark-core/          Rust scanner (ports, procs, snapshot)
 ```

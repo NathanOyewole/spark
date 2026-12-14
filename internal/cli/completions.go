@@ -43,7 +43,7 @@ _spark() {
     prev="${COMP_WORDS[COMP_CWORD-1]}"
     COMPREPLY=()
     if [[ COMP_CWORD -eq 1 ]]; then
-        COMPREPLY=( $(compgen -W "doctor ports ps env run watch clean db completions version help" -- "$cur") )
+        COMPREPLY=( $(compgen -W "doctor ports ps env run watch clean db new completions version help" -- "$cur") )
         return 0
     fi
     local cmd="${COMP_WORDS[1]}"
@@ -59,6 +59,10 @@ _spark() {
         COMPREPLY=( $(compgen -W "bash zsh fish" -- "$cur") )
         return 0
     fi
+    if [[ "$prev" == "-template" || "$prev" == "--template" ]]; then
+        COMPREPLY=( $(compgen -W "go rust ts" -- "$cur") )
+        return 0
+    fi
     local flags=""
     case "$cmd" in
         doctor) flags="-dir --dir -json --json -strict --strict -deep --deep" ;;
@@ -69,6 +73,7 @@ _spark() {
         watch) flags="-config --config -no-failfast --no-failfast -dir --dir -interval --interval -debounce --debounce -ignore --ignore" ;;
         clean) flags="-dir --dir -delete --delete -y -large --large -min --min -top --top -json --json" ;;
         db) flags="-dir --dir -timeout --timeout -json --json" ;;
+        new) flags="-template --template -dir --dir -no-git --no-git" ;;
     esac
     COMPREPLY=( $(compgen -W "$flags" -- "$cur") )
     return 0
@@ -84,7 +89,7 @@ complete -F _spark spark
 const zshCompletion = `#compdef spark
 _spark() {
     local -a commands
-    commands=(doctor ports ps env run watch clean db completions version help)
+    commands=(doctor ports ps env run watch clean db new completions version help)
     if (( CURRENT == 2 )); then
         _describe 'command' commands
         return
@@ -119,6 +124,16 @@ _spark() {
         clean)
             words[2]=(); ((CURRENT--))
             _arguments '--dir=[directory to scan]:dir:_files' '--delete[delete the listed candidates]' '-y[do not ask for confirmation]' '--large[list largest files instead]' '--min=[minimum size in MiB]:MiB:' '--top=[rows to show]:n:' '--json[machine-readable output]' ;;
+        new)
+            # Strip "new" and, once typed, the project-name positional:
+            # _arguments offers no options while a positional precedes them.
+            # (If words[3] is a flag, no name has been typed yet.)
+            if (( CURRENT > 3 )) && [[ ${words[3]} != -* ]]; then
+                words[2]=(); words[2]=(); CURRENT=$((CURRENT-2))
+            else
+                words[2]=(); ((CURRENT--))
+            fi
+            _arguments '--template=[template]:template:(go rust ts)' '--dir=[parent directory]:dir:_files' '--no-git[skip git init]' ;;
         completions)
             if (( CURRENT == 3 )); then
                 _values 'shell' bash zsh fish
@@ -142,7 +157,7 @@ _spark "$@"
 `
 
 const fishCompletion = `# fish completion for spark
-complete -c spark -n "__fish_use_subcommand" -a "doctor ports ps env run watch clean db completions version help"
+complete -c spark -n "__fish_use_subcommand" -a "doctor ports ps env run watch clean db new completions version help"
 complete -c spark -n "__fish_seen_subcommand_from env; and __fish_missing_subcommand env" -a "check sync"
 complete -c spark -n "__fish_seen_subcommand_from db; and __fish_missing_subcommand db" -a "check"
 complete -c spark -n "__fish_seen_subcommand_from completions; and __fish_missing_subcommand completions" -a "bash zsh fish"
@@ -188,4 +203,8 @@ complete -c spark -n "__fish_seen_subcommand_from clean" -o json -d "machine-rea
 complete -c spark -n "__fish_seen_subcommand_from db" -o dir -r -d "directory to read .env from"
 complete -c spark -n "__fish_seen_subcommand_from db" -o timeout -r -d "per-target timeout"
 complete -c spark -n "__fish_seen_subcommand_from db" -o json -d "machine-readable output"
+
+complete -c spark -n "__fish_seen_subcommand_from new" -o template -r -a "go rust ts" -d "template"
+complete -c spark -n "__fish_seen_subcommand_from new" -o dir -r -d "parent directory"
+complete -c spark -n "__fish_seen_subcommand_from new" -o no-git -d "skip git init"
 `
