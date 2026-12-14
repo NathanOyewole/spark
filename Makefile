@@ -8,7 +8,7 @@
 GO      ?= go
 CARGO   ?= cargo
 PREFIX  ?= $(HOME)/.local/bin
-VERSION ?= 0.1.0
+VERSION ?= 0.2.0
 RUSTBIN := crates/spark-core/target/release/spark-core
 
 .PHONY: build install test dist clean

@@ -24,7 +24,7 @@ import (
 	"spark/internal/watcher"
 )
 
-const Version = "0.1.0"
+const Version = "0.2.0"
 
 func Run(args []string) int {
 	if len(args) == 0 {
