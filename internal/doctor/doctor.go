@@ -58,12 +58,23 @@ func Summary(checks []Check) (ok, warn, fail int) {
 // Run executes every check against dir. ports may be nil (helper
 // unavailable) — then common ports are probed by TCP dial instead.
 func Run(dir string, ports []helper.Port) []Check {
+	return RunDeep(dir, ports, false)
+}
+
+// RunDeep is Run plus (when deep is true) outdated-dependency checks,
+// which shell out to ecosystem tools and may need the network.
+func RunDeep(dir string, ports []helper.Port, deep bool) []Check {
 	var checks []Check
 	checks = append(checks, checkToolchains(dir)...)
 	checks = append(checks, checkProject(dir)...)
 	checks = append(checks, checkEnv(dir)...)
 	checks = append(checks, checkGit(dir)...)
 	checks = append(checks, checkPorts(ports)...)
+	checks = append(checks, checkPins(dir)...)
+	checks = append(checks, checkCerts(dir, time.Now())...)
+	if deep {
+		checks = append(checks, checkOutdated(dir, realOutdatedOps())...)
+	}
 	return checks
 }
 

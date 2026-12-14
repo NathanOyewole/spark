@@ -32,7 +32,7 @@ helper discovery, exit codes         socket inode → pid/process mapping
 
 ## Commands
 
-### `spark doctor [--dir DIR] [--json] [--strict]`
+### `spark doctor [--dir DIR] [--json] [--strict] [--deep]`
 
 Health-checks the project in `--dir` (default `.`):
 
@@ -43,6 +43,16 @@ Health-checks the project in `--dir` (default `.`):
 - git: branch, uncommitted files, commits behind upstream
 - common dev ports (3000, 5173, 8000, 8080, 5432, 6379, 27017, 11434):
   free, or busy with the owning pid/process
+- version pins: `.tool-versions`, `mise.toml`, `.nvmrc` vs the actually
+  installed tool versions (drift is a warning, missing tool a fail;
+  non-exact pins like `lts/iron` are noted but not matched)
+- local certificates: project `*.pem`/`*.crt`/`*.cer`/`*.der` files are
+  parsed (x509); expired/not-yet-valid is a **fail**, expiring within
+  30 days or unparseable a warning. Key-only PEMs are skipped.
+- `--deep` only: outdated dependencies per ecosystem (Go via
+  `go list -m -u`, JS via `npm`/`bun`/`pnpm outdated`, Rust via
+  `cargo outdated` if installed). Slower and may need network;
+  never affects other checks when it can't run.
 
 Exit code is `1` if any check **fails**; `--strict` makes warnings fail too.
 `--json` emits the same checks for scripts/CI.
@@ -170,8 +180,8 @@ back-end is the natural next step.
 - [x] `spark clean` — find disk hogs (`target/`, `node_modules/`, …) with sizes
 - [ ] `spark db check` — probe Postgres/Redis/Mongo ports and speak enough
       protocol to report ready/not-accepting
-- [ ] `spark doctor` extras: mise/asdf version-file mismatches, outdated
-      deps for the detected stack, expired local certs
+- [x] `spark doctor` extras: mise/asdf version-file mismatches, outdated
+      deps for the detected stack (`--deep`), expired local certs
 - [x] shell completions (`spark completions bash|zsh|fish`)
 - [ ] `spark ports --watch` — live-refreshing port table
 - [ ] Windows/macOS `spark-core` back-ends (Win32 / `lsof`-style)

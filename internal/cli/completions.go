@@ -57,7 +57,7 @@ _spark() {
     fi
     local flags=""
     case "$cmd" in
-        doctor) flags="-dir --dir -json --json -strict --strict" ;;
+        doctor) flags="-dir --dir -json --json -strict --strict -deep --deep" ;;
         ports) flags="-kill --kill -y" ;;
         ps) flags="-limit --limit -sort --sort" ;;
         env) flags="-dir --dir -force --force" ;;
@@ -88,7 +88,7 @@ _spark() {
     case $cmd in
         doctor)
             words[2]=(); ((CURRENT--))
-            _arguments '--dir=[project directory]:dir:_files' '--json[machine-readable output]' '--strict[warnings also fail the check]' ;;
+            _arguments '--dir=[project directory]:dir:_files' '--json[machine-readable output]' '--strict[warnings also fail the check]' '--deep[also check outdated dependencies]' ;;
         ports)
             words[2]=(); ((CURRENT--))
             _arguments '--kill=[kill the process listening on this port]:port:' '-y[do not ask for confirmation]' ;;

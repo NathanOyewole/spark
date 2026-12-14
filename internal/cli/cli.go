@@ -66,10 +66,12 @@ func printHelp() {
 	fmt.Print(`spark — a small dev CLI (doctor · ports · ps · env · run · watch · clean)
 
 Usage:
-  spark doctor [--dir DIR] [--json] [--strict]
+  spark doctor [--dir DIR] [--json] [--strict] [--deep]
       Health-check this project: toolchains, project files, .env vs
-      .env.example, git state, and common dev ports. Exit 1 if any
-      check fails (with --strict, warnings also fail).
+      .env.example, git state, common dev ports, version pins
+      (.tool-versions/mise.toml/.nvmrc) and local certificate expiry.
+      Exit 1 if any check fails (--strict: warnings also fail).
+      --deep also reports outdated dependencies (slower/network).
   spark ports [--kill PORT|-y] [FILTER]
       List listening ports + owning processes (via spark-core).
       FILTER matches port or process name. --kill PORT terminates the
@@ -118,6 +120,7 @@ func cmdDoctor(args []string) int {
 	dir := fs.String("dir", ".", "project directory")
 	wantJSON := fs.Bool("json", false, "machine-readable output")
 	strict := fs.Bool("strict", false, "warnings also cause exit 1")
+	deep := fs.Bool("deep", false, "also check for outdated dependencies (slower, may need network)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -126,7 +129,7 @@ func cmdDoctor(args []string) int {
 	if helper.Available() {
 		ports, _ = helper.Ports() // nil on error -> dial-probe fallback
 	}
-	checks := doctor.Run(*dir, ports)
+	checks := doctor.RunDeep(*dir, ports, *deep)
 	ok, warn, fail := doctor.Summary(checks)
 
 	if *wantJSON {

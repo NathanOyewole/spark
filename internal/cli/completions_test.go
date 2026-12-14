@@ -28,7 +28,7 @@ func TestCompletionScriptCoversCommands(t *testing.T) {
 	// completes specs registered with "--name", so long flags must use
 	// the double-dash form in the zsh (and bash) scripts.
 	zsh, _ := CompletionScript("zsh")
-	for _, want := range []string{"'--dir=[", "'--json[", "'--strict[", "'--kill=[", "'--config=["} {
+	for _, want := range []string{"'--dir=[", "'--json[", "'--strict[", "'--deep[", "'--kill=[", "'--config=["} {
 		if !strings.Contains(zsh, want) {
 			t.Errorf("zsh completion missing double-dash spec %q", want)
 		}

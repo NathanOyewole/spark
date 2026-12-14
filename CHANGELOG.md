@@ -3,6 +3,18 @@
 All notable changes to spark are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- `spark doctor` extras: version-pin drift checks (`.tool-versions`,
+  `mise.toml`, `.nvmrc` vs installed tools), local certificate expiry
+  scan (x509; expired = fail, ≤30 days = warn, key PEMs skipped), and
+  opt-in `--deep` outdated-dependency checks (Go/npm/bun/pnpm/cargo)
+- zsh completions: flag completion fixed (strip subcommand word before
+  `_arguments`); verified with pty-driven interactive zsh and bash
+  completion simulation
+
 ## [0.1.0] - 2026-12-14
 
 First release. Go CLI + Rust `spark-core` helper, stdlib-only on both
