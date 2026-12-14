@@ -57,13 +57,13 @@ _spark() {
     fi
     local flags=""
     case "$cmd" in
-        doctor) flags="-dir -json -strict" ;;
-        ports) flags="-kill -y" ;;
-        ps) flags="-limit -sort" ;;
-        env) flags="-dir -force" ;;
-        run) flags="-config -no-failfast -watch -dir -interval -debounce -ignore" ;;
-        watch) flags="-config -no-failfast -dir -interval -debounce -ignore" ;;
-        clean) flags="-dir -delete -y -large -min -top -json" ;;
+        doctor) flags="-dir --dir -json --json -strict --strict" ;;
+        ports) flags="-kill --kill -y" ;;
+        ps) flags="-limit --limit -sort --sort" ;;
+        env) flags="-dir --dir -force --force" ;;
+        run) flags="-config --config -no-failfast --no-failfast -watch --watch -dir --dir -interval --interval -debounce --debounce -ignore --ignore" ;;
+        watch) flags="-config --config -no-failfast --no-failfast -dir --dir -interval --interval -debounce --debounce -ignore --ignore" ;;
+        clean) flags="-dir --dir -delete --delete -y -large --large -min --min -top --top -json --json" ;;
     esac
     COMPREPLY=( $(compgen -W "$flags" -- "$cur") )
     return 0
@@ -81,23 +81,23 @@ _spark() {
     fi
     case "${words[2]}" in
         doctor)
-            _arguments '-dir[project directory]:dir:_files -tails' '-json[machine-readable output]' '-strict[warnings also fail the check]' ;;
+            _arguments '--dir=[project directory]:dir:_files' '--json[machine-readable output]' '--strict[warnings also fail the check]' ;;
         ports)
-            _arguments '-kill[kill the process listening on this port]:port:' '-y[do not ask for confirmation]' ;;
+            _arguments '--kill=[kill the process listening on this port]:port:' '-y[do not ask for confirmation]' ;;
         ps)
-            _arguments '-limit[rows to show]:n:' '-sort[sort by]:sort:(mem pid)' ;;
+            _arguments '--limit=[rows to show]:n:' '--sort=[sort by]:sort:(mem pid)' ;;
         env)
             if (( CURRENT == 3 )); then
                 _values 'subcommand' check sync
             else
-                _arguments '-dir[project directory]:dir:_files -tails' '-force[overwrite existing .env]' 
+                _arguments '--dir=[project directory]:dir:_files' '--force[overwrite existing .env]'
             fi ;;
         run)
-            _arguments '-config[path to spark.json]:file:_files' '-no-failfast[keep other services running when one exits]' '-watch[restart services on file changes]' '-dir[directory]:dir:_files -tails' '-interval[poll interval]:duration:' '-debounce[quiet period]:duration:' '-ignore[directory name to skip]:name:' ;;
+            _arguments '--config=[path to spark.json]:file:_files' '--no-failfast[keep other services running when one exits]' '--watch[restart services on file changes]' '--dir=[directory]:dir:_files' '--interval=[poll interval]:duration:' '--debounce=[quiet period]:duration:' '--ignore=[directory name to skip]:name:' ;;
         watch)
-            _arguments '-config[path to spark.json]:file:_files' '-no-failfast[keep other services running when one exits]' '-dir[directory to watch]:dir:_files -tails' '-interval[poll interval]:duration:' '-debounce[quiet period]:duration:' '-ignore[directory name to skip]:name:' ;;
+            _arguments '--config=[path to spark.json]:file:_files' '--no-failfast[keep other services running when one exits]' '--dir=[directory to watch]:dir:_files' '--interval=[poll interval]:duration:' '--debounce=[quiet period]:duration:' '--ignore=[directory name to skip]:name:' ;;
         clean)
-            _arguments '-dir[directory to scan]:dir:_files -tails' '-delete[delete the listed candidates]' '-y[do not ask for confirmation]' '-large[list largest files instead]' '-min[minimum size in MiB]:MiB:' '-top[rows to show]:n:' '-json[machine-readable output]' ;;
+            _arguments '--dir=[directory to scan]:dir:_files' '--delete[delete the listed candidates]' '-y[do not ask for confirmation]' '--large[list largest files instead]' '--min=[minimum size in MiB]:MiB:' '--top=[rows to show]:n:' '--json[machine-readable output]' ;;
         completions)
             if (( CURRENT == 3 )); then
                 _values 'shell' bash zsh fish

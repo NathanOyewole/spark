@@ -24,6 +24,21 @@ func TestCompletionScriptCoversCommands(t *testing.T) {
 	if _, ok := CompletionScript("powershell"); ok {
 		t.Fatal("unknown shell should not be ok")
 	}
+	// Regression (found by live pty test): after a typed "--", zsh only
+	// completes specs registered with "--name", so long flags must use
+	// the double-dash form in the zsh (and bash) scripts.
+	zsh, _ := CompletionScript("zsh")
+	for _, want := range []string{"'--dir=[", "'--json[", "'--strict[", "'--kill=[", "'--config=["} {
+		if !strings.Contains(zsh, want) {
+			t.Errorf("zsh completion missing double-dash spec %q", want)
+		}
+	}
+	bash, _ := CompletionScript("bash")
+	for _, want := range []string{"--dir", "--json", "--strict"} {
+		if !strings.Contains(bash, want) {
+			t.Errorf("bash completion missing %q", want)
+		}
+	}
 }
 
 func TestCompletionScriptsNotEmpty(t *testing.T) {
