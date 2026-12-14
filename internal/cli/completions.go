@@ -71,6 +71,11 @@ _spark() {
 complete -F _spark spark
 `
 
+// The _arguments branches first strip the subcommand word from `words`
+// (and decrement CURRENT): _arguments treats a preceding positional word
+// as the completion context and then offers no options at all. After the
+// strip it sees a plain `spark --flag` line, which it handles correctly
+// (verified by pty tests against real zsh — see completions_test.go).
 const zshCompletion = `#compdef spark
 _spark() {
     local -a commands
@@ -79,24 +84,35 @@ _spark() {
         _describe 'command' commands
         return
     fi
-    case "${words[2]}" in
+    local cmd="${words[2]}"
+    case $cmd in
         doctor)
+            words[2]=(); ((CURRENT--))
             _arguments '--dir=[project directory]:dir:_files' '--json[machine-readable output]' '--strict[warnings also fail the check]' ;;
         ports)
+            words[2]=(); ((CURRENT--))
             _arguments '--kill=[kill the process listening on this port]:port:' '-y[do not ask for confirmation]' ;;
         ps)
+            words[2]=(); ((CURRENT--))
             _arguments '--limit=[rows to show]:n:' '--sort=[sort by]:sort:(mem pid)' ;;
         env)
-            if (( CURRENT == 3 )); then
+            if (( CURRENT == 3 )) && [[ ${words[CURRENT]} != -* ]]; then
                 _values 'subcommand' check sync
+            elif (( CURRENT == 3 )); then
+                words[2]=(); ((CURRENT--))
+                _arguments '--dir=[project directory]:dir:_files' '--force[overwrite existing .env]'
             else
+                words[2]=(); words[2]=(); CURRENT=$((CURRENT-2))
                 _arguments '--dir=[project directory]:dir:_files' '--force[overwrite existing .env]'
             fi ;;
         run)
+            words[2]=(); ((CURRENT--))
             _arguments '--config=[path to spark.json]:file:_files' '--no-failfast[keep other services running when one exits]' '--watch[restart services on file changes]' '--dir=[directory]:dir:_files' '--interval=[poll interval]:duration:' '--debounce=[quiet period]:duration:' '--ignore=[directory name to skip]:name:' ;;
         watch)
+            words[2]=(); ((CURRENT--))
             _arguments '--config=[path to spark.json]:file:_files' '--no-failfast[keep other services running when one exits]' '--dir=[directory to watch]:dir:_files' '--interval=[poll interval]:duration:' '--debounce=[quiet period]:duration:' '--ignore=[directory name to skip]:name:' ;;
         clean)
+            words[2]=(); ((CURRENT--))
             _arguments '--dir=[directory to scan]:dir:_files' '--delete[delete the listed candidates]' '-y[do not ask for confirmation]' '--large[list largest files instead]' '--min=[minimum size in MiB]:MiB:' '--top=[rows to show]:n:' '--json[machine-readable output]' ;;
         completions)
             if (( CURRENT == 3 )); then
