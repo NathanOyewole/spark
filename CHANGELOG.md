@@ -7,6 +7,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `spark db check` — wire-protocol readiness probes for PostgreSQL
+  (StartupMessage), Redis (PING/RESP AUTH) and MongoDB (OP_MSG hello,
+  BSON), from `.env` URLs (credentials never printed) plus well-known
+  local ports; `--timeout`, `--json`
 - `spark ports --watch [--interval]` — live-refreshing port table in
   the alternate screen: new listeners marked `+`, just-closed listed
   for a frame, `q`/Ctrl-C quits (raw-mode terminal input)

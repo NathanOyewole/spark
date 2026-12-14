@@ -160,6 +160,27 @@ guarded: only allow-listed names, strictly inside `--dir`, real directories
 `spark clean --large [--min MB] [--top N]` instead lists the largest
 individual files (default ≥ 50 MiB, top 20) — list-only, never deletes.
 
+### `spark db check [--dir DIR] [--timeout 2s] [--json]`
+
+Probes PostgreSQL/Redis/MongoDB *readiness*, not just open ports: it
+opens a TCP connection and speaks enough wire protocol to tell "ready"
+from "accepting connections but not the expected service":
+
+- PostgreSQL: StartupMessage → AuthenticationOk/requested = ready;
+  ErrorResponse = warn (server up, probe startup rejected, with the
+  server's message)
+- Redis: `PING` → `+PONG`; `-NOAUTH` with a password from the URL is
+ AUTHed (RESP) and re-pinged → ready (authenticated)
+- MongoDB: OP_MSG `{hello}` → BSON reply with `ok: 1`, reports
+  `maxWireVersion`
+
+Targets come from `.env` URLs (`DATABASE_URL`, `REDIS_URL`, `MONGO_URL`,
+`MONGODB_URI` — including `rediss://` TLS and `mongodb+srv://`) plus the
+well-known local ports (5432/6379/27017) not already covered.
+**Credentials are never printed** (targets display as `scheme://host:port`;
+passwords are only used for the AUTH attempt). Connection refused /
+timeout / DNS failure = `fail` (exit 1); answered-but-not-ready = `warn`.
+
 ## Build & install
 
 ```
@@ -183,7 +204,7 @@ back-end is the natural next step.
       snapshot polling, Go supervising, per-service restarts)
 - [ ] `spark new` — project scaffolding from templates
 - [x] `spark clean` — find disk hogs (`target/`, `node_modules/`, …) with sizes
-- [ ] `spark db check` — probe Postgres/Redis/Mongo ports and speak enough
+- [x] `spark db check` — probe Postgres/Redis/Mongo ports and speak enough
       protocol to report ready/not-accepting
 - [x] `spark doctor` extras: mise/asdf version-file mismatches, outdated
       deps for the detected stack (`--deep`), expired local certs

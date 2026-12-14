@@ -43,12 +43,16 @@ _spark() {
     prev="${COMP_WORDS[COMP_CWORD-1]}"
     COMPREPLY=()
     if [[ COMP_CWORD -eq 1 ]]; then
-        COMPREPLY=( $(compgen -W "doctor ports ps env run watch clean completions version help" -- "$cur") )
+        COMPREPLY=( $(compgen -W "doctor ports ps env run watch clean db completions version help" -- "$cur") )
         return 0
     fi
     local cmd="${COMP_WORDS[1]}"
     if [[ "$cmd" == "env" && COMP_CWORD -eq 2 ]]; then
         COMPREPLY=( $(compgen -W "check sync" -- "$cur") )
+        return 0
+    fi
+    if [[ "$cmd" == "db" && COMP_CWORD -eq 2 ]]; then
+        COMPREPLY=( $(compgen -W "check" -- "$cur") )
         return 0
     fi
     if [[ "$cmd" == "completions" && COMP_CWORD -eq 2 ]]; then
@@ -64,6 +68,7 @@ _spark() {
         run) flags="-config --config -no-failfast --no-failfast -watch --watch -dir --dir -interval --interval -debounce --debounce -ignore --ignore" ;;
         watch) flags="-config --config -no-failfast --no-failfast -dir --dir -interval --interval -debounce --debounce -ignore --ignore" ;;
         clean) flags="-dir --dir -delete --delete -y -large --large -min --min -top --top -json --json" ;;
+        db) flags="-dir --dir -timeout --timeout -json --json" ;;
     esac
     COMPREPLY=( $(compgen -W "$flags" -- "$cur") )
     return 0
@@ -79,7 +84,7 @@ complete -F _spark spark
 const zshCompletion = `#compdef spark
 _spark() {
     local -a commands
-    commands=(doctor ports ps env run watch clean completions version help)
+    commands=(doctor ports ps env run watch clean db completions version help)
     if (( CURRENT == 2 )); then
         _describe 'command' commands
         return
@@ -118,14 +123,28 @@ _spark() {
             if (( CURRENT == 3 )); then
                 _values 'shell' bash zsh fish
             fi ;;
+        db)
+            if (( CURRENT == 3 )) && [[ ${words[CURRENT]} != -* ]]; then
+                _values 'subcommand' check
+            elif (( CURRENT == 3 )); then
+                words[2]=(); ((CURRENT--))
+                _arguments '--dir=[directory]:dir:_files' '--timeout=[per-target timeout]:duration:' '--json[machine-readable output]'
+            elif [[ ${words[3]} == check ]]; then
+                words[2]=(); words[2]=(); CURRENT=$((CURRENT-2))
+                _arguments '--dir=[directory]:dir:_files' '--timeout=[per-target timeout]:duration:' '--json[machine-readable output]'
+            else
+                words[2]=(); ((CURRENT--))
+                _arguments '--dir=[directory]:dir:_files' '--timeout=[per-target timeout]:duration:' '--json[machine-readable output]'
+            fi ;;
     esac
 }
 _spark "$@"
 `
 
 const fishCompletion = `# fish completion for spark
-complete -c spark -n "__fish_use_subcommand" -a "doctor ports ps env run watch clean completions version help"
+complete -c spark -n "__fish_use_subcommand" -a "doctor ports ps env run watch clean db completions version help"
 complete -c spark -n "__fish_seen_subcommand_from env; and __fish_missing_subcommand env" -a "check sync"
+complete -c spark -n "__fish_seen_subcommand_from db; and __fish_missing_subcommand db" -a "check"
 complete -c spark -n "__fish_seen_subcommand_from completions; and __fish_missing_subcommand completions" -a "bash zsh fish"
 
 complete -c spark -n "__fish_seen_subcommand_from doctor" -o dir -r -d "project directory"
@@ -165,4 +184,8 @@ complete -c spark -n "__fish_seen_subcommand_from clean" -o large -d "list large
 complete -c spark -n "__fish_seen_subcommand_from clean" -o min -r -d "minimum size in MiB"
 complete -c spark -n "__fish_seen_subcommand_from clean" -o top -r -d "rows to show"
 complete -c spark -n "__fish_seen_subcommand_from clean" -o json -d "machine-readable output"
+
+complete -c spark -n "__fish_seen_subcommand_from db" -o dir -r -d "directory to read .env from"
+complete -c spark -n "__fish_seen_subcommand_from db" -o timeout -r -d "per-target timeout"
+complete -c spark -n "__fish_seen_subcommand_from db" -o json -d "machine-readable output"
 `

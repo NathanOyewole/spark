@@ -55,6 +55,8 @@ func Run(args []string) int {
 		return cmdClean(args[1:])
 	case "completions":
 		return cmdCompletions(args[1:])
+	case "db":
+		return cmdDB(args[1:])
 	default:
 		fmt.Fprintf(os.Stderr, "spark: unknown command %q\n\n", args[0])
 		printHelp()
@@ -99,6 +101,10 @@ Usage:
       with sizes. --delete removes them after confirmation (-y skips).
   spark clean --large [--min MB] [--top N]
       List the largest files under DIR instead (never deletes).
+  spark db check [--dir DIR] [--timeout 2s] [--json]
+      Probe PostgreSQL/Redis/MongoDB readiness over the wire (not just
+      open ports), from .env URLs plus well-known local ports.
+      Exit 1 if any target is down.
   spark completions <bash|zsh|fish>
       Print a shell completion script (e.g. >> ~/.bashrc).
   spark version
