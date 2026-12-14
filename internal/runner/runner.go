@@ -245,8 +245,7 @@ func startService(st *state, results chan<- result) bool {
 	cmd := exec.Command(st.svc.Cmd[0], st.svc.Cmd[1:]...)
 	cmd.Dir = st.svc.Dir
 	cmd.Env = append(os.Environ(), envPairs(st.svc.Env)...)
-	// Own process group so we can signal the whole tree.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	prepareProcess(cmd)
 
 	prefix := ui.Service(st.idx, st.svc.Label())
 	stdout, err1 := cmd.StdoutPipe()
@@ -299,19 +298,16 @@ func pumpReader(r io.Reader, prefix string) {
 	}
 }
 
-// stopService SIGTERMs the service's whole process group, escalating to
-// SIGKILL after a grace period for TERM-ignorers.
+// stopService terminates the service (its whole process group on Unix),
+// escalating to a hard kill after a grace period for TERM-ignorers.
 func stopService(st *state) {
 	if st.cmd == nil || st.cmd.Process == nil {
 		return
 	}
 	pid := st.cmd.Process.Pid
-	// Negative pid = whole process group (children included).
-	if err := syscall.Kill(-pid, syscall.SIGTERM); err != nil {
-		_ = st.cmd.Process.Kill()
-	}
+	terminateProcess(st.cmd)
 	go func() {
 		time.Sleep(5 * time.Second)
-		_ = syscall.Kill(-pid, syscall.SIGKILL)
+		killProcessTree(pid)
 	}()
 }

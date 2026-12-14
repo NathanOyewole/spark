@@ -9,7 +9,6 @@ import (
 	"math"
 	"net"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 )
@@ -142,7 +141,7 @@ func TestClassifyDialError(t *testing.T) {
 	if st != "fail" || !strings.Contains(det, "cannot resolve") {
 		t.Fatalf("dns: %s %q", st, det)
 	}
-	st, det = classifyDialError(fmt.Errorf("dial tcp 127.0.0.1:5432: %w", syscall.ECONNREFUSED))
+	st, det = classifyDialError(fmt.Errorf("dial tcp 127.0.0.1:5432: connect: connection refused"))
 	if st != "fail" || !strings.Contains(det, "connection refused") {
 		t.Fatalf("refused: %s %q", st, det)
 	}

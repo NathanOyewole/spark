@@ -11,24 +11,30 @@ Plus `spark ps` (top processes by memory) and `spark env` (`.env` diff/sync).
 ## Architecture
 
 ```
-spark (Go CLI, stdlib only)          spark-core (Rust, std only)
+spark (Go CLI, stdlib only)          spark-core (Rust; std + windows-sys
 ─────────────────────────────        ────────────────────────────
-doctor / env / run / UX  ──TSV──▶    /proc/net/{tcp,udp}* parsing,
-helper discovery, exit codes         socket inode → pid/process mapping
-                                     /proc/*/status memory scan
+doctor / env / run / UX  ──TSV──▶    on Windows only)
+                                     Linux: /proc/net/* parsing, socket
+                                     inode → pid mapping, /proc/*/status
+                                     Windows: IpHelper owner tables,
+                                     Toolhelp snapshots + process memory
 ```
 
 - **Go** owns the interface: flag parsing, config (`spark.json`), process
   supervision, `.env` diffing, git/toolchain checks, rendering.
-- **Rust** owns the hot system work: parsing `/proc/net/*` and mapping
-  socket inodes to owning processes via `/proc/<pid>/fd`, and scanning
-  `/proc/*/status` for memory usage.
+- **Rust** owns the hot system work: on Linux parsing `/proc/net/*` and
+  mapping socket inodes to owning processes via `/proc/<pid>/fd`, plus
+  `/proc/*/status` memory scans; on Windows the equivalent Win32
+  IpHelper/Toolhelp calls. Filesystem scanners (watch snapshots, clean
+  sizing) are cross-platform std code. `ports`/`procs` on other
+  platforms (e.g. macOS) report unsupported.
 - The helper speaks a tiny tab-separated protocol; Go locates it via
   `$SPARK_CORE`, next to the `spark` binary, on `PATH`, or in the cargo
   `target/` dir. If it's missing, `doctor` falls back to dial-probing
   common ports (owner unknown) and `ports`/`ps` say so.
-- **No third-party dependencies on either side** — `go build` and
-  `cargo build` work offline, and both binaries stay tiny.
+- **No third-party Go dependencies; Rust is std-only on Linux** (one
+  target-gated `windows-sys` dependency for the Windows backend, same
+  version as duosnap). Linux builds work offline; both binaries stay tiny.
 
 ## Commands
 
@@ -217,9 +223,12 @@ Extracting a release tarball and running `./install.sh` does the same
 install. Shell completions: `spark completions bash >> ~/.bashrc`
 (or `zsh` / `fish` equivalents).
 
-Requires Go ≥ 1.23 and a Rust toolchain. Linux first (the helper reads
-`/proc`); the Go side is portable, and a Windows/macOS `spark-core`
-back-end is the natural next step.
+Requires Go ≥ 1.23 and a Rust toolchain. Linux and Windows are
+supported (`cargo check --target x86_64-pc-windows-gnu` passes; the
+Windows binaries could not be run-tested from the Linux dev box —
+no Windows execution available — so treat that backend as
+compile-verified, runtime-unverified). macOS is not yet supported
+(`ports`/`procs` report unsupported; the other commands work).
 
 ## Roadmap / ideas
 
@@ -233,7 +242,9 @@ back-end is the natural next step.
       deps for the detected stack (`--deep`), expired local certs
 - [x] shell completions (`spark completions bash|zsh|fish`)
 - [x] `spark ports --watch` — live-refreshing port table
-- [ ] Windows/macOS `spark-core` back-ends (Win32 / `lsof`-style)
+- [x] Windows `spark-core` back-end (Win32 IpHelper/Toolhelp via
+      windows-sys; cross-compiles for x86_64-pc-windows-gnu)
+- [ ] macOS `spark-core` back-end (`lsof`-style)
 
 ## Layout
 

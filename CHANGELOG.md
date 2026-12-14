@@ -7,6 +7,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Windows support: `spark-core` Win32 backend (IpHelper owner tables for
+  `ports`, Toolhelp snapshots + working-set memory for `ps`;
+  snapshot/du/large were already cross-platform), one target-gated
+  `windows-sys` dependency. Go CLI ported behind per-OS files (process
+  groups/termination, raw terminal mode, pid kill). Verified by
+  `cargo check --target x86_64-pc-windows-gnu` and
+  `GOOS=windows go build`; not run-tested (no Windows execution on the
+  dev box). macOS still reports `ports`/`procs` unsupported.
 - `spark new <name> --template go|rust|ts` — project scaffolding from
   embedded templates (refuses non-empty targets), with `.env` sync
   from the template example, `git init` + staging (`--no-git` to skip),

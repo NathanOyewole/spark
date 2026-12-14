@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -36,22 +37,28 @@ func Locate() (string, error) {
 		}
 		return "", fmt.Errorf("SPARK_CORE=%s does not exist", v)
 	}
-	var candidates []string
+	// On Windows the helper is spark-core.exe; Go's Stat does not append
+	// extensions, so try both names in each candidate directory.
+	names := []string{"spark-core"}
+	if runtime.GOOS == "windows" {
+		names = append(names, "spark-core.exe")
+	}
+	var dirs []string
 	if exe, err := os.Executable(); err == nil {
 		dir := filepath.Dir(exe)
-		candidates = append(candidates,
-			filepath.Join(dir, "spark-core"),
-			filepath.Join(dir, "..", "crates", "spark-core", "target", "release", "spark-core"),
-			filepath.Join(dir, "..", "crates", "spark-core", "target", "debug", "spark-core"),
-		)
+		dirs = append(dirs, dir,
+			filepath.Join(dir, "..", "crates", "spark-core", "target", "release"),
+			filepath.Join(dir, "..", "crates", "spark-core", "target", "debug"))
 	}
-	candidates = append(candidates,
-		filepath.Join("crates", "spark-core", "target", "release", "spark-core"),
-		filepath.Join("crates", "spark-core", "target", "debug", "spark-core"),
-	)
-	for _, c := range candidates {
-		if _, err := os.Stat(c); err == nil {
-			return c, nil
+	dirs = append(dirs,
+		filepath.Join("crates", "spark-core", "target", "release"),
+		filepath.Join("crates", "spark-core", "target", "debug"))
+	for _, d := range dirs {
+		for _, n := range names {
+			c := filepath.Join(d, n)
+			if _, err := os.Stat(c); err == nil {
+				return c, nil
+			}
 		}
 	}
 	if p, err := exec.LookPath("spark-core"); err == nil {

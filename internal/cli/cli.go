@@ -13,7 +13,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"spark/internal/cleaner"
@@ -257,11 +256,11 @@ func killByPort(ports []helper.Port, port int, yes bool) int {
 				return 1
 			}
 		}
-		if err := syscall.Kill(o.Pid, syscall.SIGTERM); err != nil {
+		if err := signalTerminatePID(o.Pid); err != nil {
 			fmt.Fprintf(os.Stderr, "kill pid %d: %v\n", o.Pid, err)
 			return 1
 		}
-		fmt.Printf("sent SIGTERM to pid %d (%s)\n", o.Pid, o.Process)
+		fmt.Printf("terminated pid %d (%s)\n", o.Pid, o.Process)
 	}
 	return 0
 }
